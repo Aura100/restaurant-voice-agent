@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>El-Mahrusa Grill — WhatsApp Voice Agent Simulator</title>
+    <meta
+      name="description"
+      content="Interactive simulator for testing the bilingual Egyptian Arabic and English restaurant ordering agent, menu availability, and kitchen order output."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">M</div>
+          <div>
+            <h1>El-Mahrusa Grill · مشويات المحروسة</h1>
+            <p class="brand-sub">WhatsApp Voice Agent — Step 3 Text &amp; Tool-Calling Simulator</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span id="provider-pill" class="pill pill-live">Loading...</span>
+          <select id="lang-select" class="select-lang" aria-label="Starting language">
+            <option value="ar">Egyptian Arabic (عربي)</option>
+            <option value="en">English</option>
+          </select>
+          <button id="new-call-btn" class="btn" type="button">New Call</button>
+          <a class="btn btn-primary" href="/download/project.zip" download="restaurant-voice-agent.zip">
+            Download Project (.zip)
+          </a>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="panel" aria-label="Conversation Simulator">
+          <div class="panel-header">
+            <h2 class="panel-title">Simulated WhatsApp Call</h2>
+            <span id="session-meta" class="session-meta">Starting session...</span>
+          </div>
+
+          <div id="chat-stream" class="chat-stream" role="log" aria-live="polite"></div>
+
+          <div class="quick-prompts" aria-label="Sample Egyptian Arabic test turns">
+            <button
+              class="chip-btn"
+              type="button"
+              data-prompt="عايز أطلب واحد ساندوتش شاورما فراخ كبير وواحد حواوشي"
+            >
+              1. طلب شاورما وحواوشي
+            </button>
+            <button
+              class="chip-btn"
+              type="button"
+              data-prompt="شيل الحواوشي وخلي الشاورما اتنين كبير بالجبنة الموتزاريلا"
+            >
+              2. تعديل الطلب
+            </button>
+            <button
+              class="chip-btn"
+              type="button"
+              data-prompt="توصيل، اسمي أحمد رقمي 01012345678 وعنواني 15 شارع عباس العقاد مدينة نصر"
+            >
+              3. عنوان مدينة نصر
+            </button>
+            <button class="chip-btn" type="button" data-prompt="أيوه تمام أكد الطلب">
+              4. تأكيد الطلب
+            </button>
+            <button
+              class="chip-btn"
+              type="button"
+              data-prompt="لأ معلش خلاص الغي الطلب ده"
+            >
+              إلغاء الطلب
+            </button>
+            <button class="chip-btn" type="button" data-prompt="عندكم ريش ضاني؟">
+              صنف غير متاح
+            </button>
+          </div>
+
+          <form id="chat-form" class="composer">
+            <input
+              id="chat-input"
+              type="text"
+              placeholder="اكتب رسالتك بالعربي أو الإنجليزي... (Type in Arabic or English)"
+              autocomplete="off"
+              required
+            />
+            <button id="send-btn" class="btn btn-primary" type="submit">Send</button>
+          </form>
+        </section>
+
+        <section class="panel" aria-label="Order & Menu Inspector">
+          <div class="tabs" role="tablist">
+            <button class="tab-btn active" type="button" data-tab="order" role="tab">
+              Live Order
+            </button>
+            <button class="tab-btn" type="button" data-tab="menu" role="tab">Menu</button>
+            <button class="tab-btn" type="button" data-tab="kitchen" role="tab">
+              Kitchen &amp; Logs
+            </button>
+          </div>
+          <div id="tab-order" class="tab-body"></div>
+          <div id="tab-menu" class="tab-body" hidden></div>
+          <div id="tab-kitchen" class="tab-body" hidden></div>
+        </section>
+      </main>
+    </div>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

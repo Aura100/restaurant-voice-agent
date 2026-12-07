@@ -1,0 +1,364 @@
+{
+  "restaurant": {
+    "slug": "el-mahrusa-grill",
+    "name_en": "El-Mahrusa Grill",
+    "name_ar": "مشويات المحروسة",
+    "currency": "EGP",
+    "phone": "+447000000000",
+    "pickup_enabled": true,
+    "delivery_enabled": true,
+    "opening_hours": {
+      "saturday": "12:00 - 01:00",
+      "sunday": "12:00 - 01:00",
+      "monday": "12:00 - 01:00",
+      "tuesday": "12:00 - 01:00",
+      "wednesday": "12:00 - 01:00",
+      "thursday": "12:00 - 02:00",
+      "friday": "13:00 - 02:00"
+    },
+    "delivery_zones": [
+      {
+        "name_en": "Nasr City",
+        "name_ar": "مدينة نصر",
+        "aliases": ["nasr city", "مدينة نصر", "مدينه نصر"],
+        "fee": 25.0
+      },
+      {
+        "name_en": "Heliopolis",
+        "name_ar": "مصر الجديدة",
+        "aliases": ["heliopolis", "masr el gedida", "مصر الجديدة", "مصر الجديده"],
+        "fee": 30.0
+      },
+      {
+        "name_en": "Maadi",
+        "name_ar": "المعادي",
+        "aliases": ["maadi", "المعادي", "المعادى"],
+        "fee": 35.0
+      },
+      {
+        "name_en": "New Cairo",
+        "name_ar": "التجمع الخامس",
+        "aliases": ["new cairo", "tagamoa", "5th settlement", "التجمع", "التجمع الخامس"],
+        "fee": 45.0
+      }
+    ]
+  },
+  "categories": [
+    {
+      "id": "grills",
+      "name_en": "Charcoal Grills",
+      "name_ar": "مشويات على الفحم",
+      "sort_order": 1,
+      "items": [
+        {
+          "sku": "kofta_plate",
+          "name_en": "Charcoal Beef Kofta",
+          "name_ar": "كفتة مشوية على الفحم",
+          "aliases": ["kofta", "كفتة", "كفته", "كفتة مشوية"],
+          "description_en": "Seasoned minced beef skewers grilled over charcoal, served with tahini and baladi bread.",
+          "description_ar": "أسياخ كفتة لحم متبلة مشوية على الفحم مع طحينة وعيش بلدي.",
+          "base_price": 190.0,
+          "available": true,
+          "requires_size": true,
+          "sizes": [
+            {
+              "code": "quarter",
+              "name_en": "Quarter Kilo",
+              "name_ar": "ربع كيلو",
+              "aliases": ["quarter", "quarter kilo", "ربع", "ربع كيلو"],
+              "price": 190.0
+            },
+            {
+              "code": "half",
+              "name_en": "Half Kilo",
+              "name_ar": "نص كيلو",
+              "aliases": ["half", "half kilo", "نص", "نصف", "نص كيلو", "نصف كيلو"],
+              "price": 360.0
+            },
+            {
+              "code": "kilo",
+              "name_en": "One Kilo",
+              "name_ar": "كيلو",
+              "aliases": ["kilo", "1 kilo", "full kilo", "كيلو"],
+              "price": 700.0
+            }
+          ],
+          "options": [
+            {
+              "code": "spicy",
+              "name_en": "Spicy",
+              "name_ar": "سبايسي / حراق",
+              "aliases": ["spicy", "hot", "سبايسي", "حراق", "شطشطة"],
+              "price_delta": 0.0
+            },
+            {
+              "code": "extra_tahini",
+              "name_en": "Extra Tahini",
+              "name_ar": "طحينة زيادة",
+              "aliases": ["extra tahini", "طحينة زيادة", "طحينه زياده"],
+              "price_delta": 15.0
+            }
+          ],
+          "allergens": ["sesame", "gluten"]
+        },
+        {
+          "sku": "shish_tawook_plate",
+          "name_en": "Shish Tawook",
+          "name_ar": "شيش طاووق",
+          "aliases": ["shish tawook", "shish", "شيش طاووق", "شيش"],
+          "description_en": "Marinated grilled chicken cubes with garlic sauce and grilled vegetables.",
+          "description_ar": "مكعبات فراخ متبلة مشوية مع تومية وخضار مشوي.",
+          "base_price": 175.0,
+          "available": true,
+          "requires_size": true,
+          "sizes": [
+            {
+              "code": "quarter",
+              "name_en": "Quarter Kilo",
+              "name_ar": "ربع كيلو",
+              "aliases": ["quarter", "quarter kilo", "ربع", "ربع كيلو"],
+              "price": 175.0
+            },
+            {
+              "code": "half",
+              "name_en": "Half Kilo",
+              "name_ar": "نص كيلو",
+              "aliases": ["half", "half kilo", "نص", "نصف", "نص كيلو"],
+              "price": 330.0
+            }
+          ],
+          "options": [
+            {
+              "code": "extra_garlic",
+              "name_en": "Extra Garlic Sauce",
+              "name_ar": "تومية زيادة",
+              "aliases": ["extra garlic", "تومية زيادة", "توميه زياده"],
+              "price_delta": 15.0
+            }
+          ],
+          "allergens": ["dairy"]
+        },
+        {
+          "sku": "lamb_chops",
+          "name_en": "Grilled Lamb Chops",
+          "name_ar": "ريش ضاني مشوية",
+          "aliases": ["lamb chops", "chops", "ريش", "ريش ضاني", "ريش ضانى"],
+          "description_en": "Tender charcoal-grilled lamb chops.",
+          "description_ar": "ريش ضاني طرية مشوية على الفحم.",
+          "base_price": 320.0,
+          "available": false,
+          "alternative_sku": "kofta_plate",
+          "requires_size": true,
+          "sizes": [
+            {
+              "code": "quarter",
+              "name_en": "Quarter Kilo",
+              "name_ar": "ربع كيلو",
+              "aliases": ["quarter", "ربع", "ربع كيلو"],
+              "price": 320.0
+            },
+            {
+              "code": "half",
+              "name_en": "Half Kilo",
+              "name_ar": "نص كيلو",
+              "aliases": ["half", "نص", "نص كيلو"],
+              "price": 620.0
+            }
+          ],
+          "options": [],
+          "allergens": []
+        }
+      ]
+    },
+    {
+      "id": "sandwiches",
+      "name_en": "Sandwiches & Wraps",
+      "name_ar": "ساندوتشات",
+      "sort_order": 2,
+      "items": [
+        {
+          "sku": "chicken_shawarma",
+          "name_en": "Chicken Shawarma Sandwich",
+          "name_ar": "ساندوتش شاورما فراخ",
+          "aliases": ["chicken shawarma", "shawarma chicken", "شاورما فراخ", "شاورما دجاج", "ساندوتش شاورما فراخ"],
+          "description_en": "Marinated chicken shawarma with garlic sauce and pickles.",
+          "description_ar": "شاورما فراخ متبلة مع تومية ومخلل.",
+          "base_price": 85.0,
+          "available": true,
+          "requires_size": true,
+          "sizes": [
+            {
+              "code": "regular",
+              "name_en": "Regular",
+              "name_ar": "عادي",
+              "aliases": ["regular", "small", "medium", "عادي", "عادى", "صغير", "وسط"],
+              "price": 85.0
+            },
+            {
+              "code": "large",
+              "name_en": "Large Syrian Wrap",
+              "name_ar": "كبير سوري",
+              "aliases": ["large", "syrian", "كبير", "سوري", "سورى"],
+              "price": 115.0
+            }
+          ],
+          "options": [
+            {
+              "code": "extra_cheese",
+              "name_en": "Extra Mozzarella Cheese",
+              "name_ar": "جبنة موتزاريلا زيادة",
+              "aliases": ["extra cheese", "cheese", "جبنة", "جبنه", "موتزاريلا"],
+              "price_delta": 20.0
+            },
+            {
+              "code": "no_pickles",
+              "name_en": "No Pickles",
+              "name_ar": "بدون مخلل",
+              "aliases": ["no pickles", "without pickles", "بدون مخلل", "من غير مخلل"],
+              "price_delta": 0.0
+            },
+            {
+              "code": "spicy",
+              "name_en": "Spicy",
+              "name_ar": "سبايسي",
+              "aliases": ["spicy", "حراق", "سبايسي"],
+              "price_delta": 0.0
+            }
+          ],
+          "allergens": ["gluten", "dairy"]
+        },
+        {
+          "sku": "beef_hawawshi",
+          "name_en": "Egyptian Beef Hawawshi",
+          "name_ar": "حواوشي لحم بلدي",
+          "aliases": ["hawawshi", "beef hawawshi", "حواوشي", "حواوشى", "حواوشي لحمة"],
+          "description_en": "Crispy baladi loaf stuffed with spiced minced beef.",
+          "description_ar": "رغيف عيش بلدي محشي لحم مفروم متبل مشوي.",
+          "base_price": 95.0,
+          "available": true,
+          "requires_size": false,
+          "sizes": [],
+          "options": [
+            {
+              "code": "spicy",
+              "name_en": "Spicy",
+              "name_ar": "حراق",
+              "aliases": ["spicy", "حراق", "سبايسي"],
+              "price_delta": 0.0
+            },
+            {
+              "code": "extra_cheese",
+              "name_en": "With Cheese",
+              "name_ar": "بالجبنة",
+              "aliases": ["cheese", "with cheese", "بالجبنة", "جبنة", "جبنه"],
+              "price_delta": 25.0
+            }
+          ],
+          "allergens": ["gluten"]
+        }
+      ]
+    },
+    {
+      "id": "sides",
+      "name_en": "Sides & Salads",
+      "name_ar": "مقبلات وسلطات",
+      "sort_order": 3,
+      "items": [
+        {
+          "sku": "tahini_salad",
+          "name_en": "Tahini Salad",
+          "name_ar": "سلطة طحينة",
+          "aliases": ["tahini", "tahini salad", "طحينة", "طحينه", "سلطة طحينة"],
+          "description_en": "Creamy sesame tahini dip.",
+          "description_ar": "سلطة طحينة بالسمسم.",
+          "base_price": 30.0,
+          "available": true,
+          "requires_size": false,
+          "sizes": [],
+          "options": [],
+          "allergens": ["sesame"]
+        },
+        {
+          "sku": "french_fries",
+          "name_en": "French Fries",
+          "name_ar": "بطاطس محمرة",
+          "aliases": ["fries", "french fries", "بطاطس", "بطاطس محمرة", "فرايز"],
+          "description_en": "Crispy golden fries.",
+          "description_ar": "بطاطس مقلية مقرمشة.",
+          "base_price": 45.0,
+          "available": true,
+          "requires_size": true,
+          "sizes": [
+            {
+              "code": "regular",
+              "name_en": "Regular",
+              "name_ar": "عادي",
+              "aliases": ["regular", "small", "عادي", "صغير"],
+              "price": 45.0
+            },
+            {
+              "code": "large",
+              "name_en": "Large",
+              "name_ar": "كبير",
+              "aliases": ["large", "كبير"],
+              "price": 65.0
+            }
+          ],
+          "options": [],
+          "allergens": []
+        }
+      ]
+    },
+    {
+      "id": "drinks",
+      "name_en": "Drinks",
+      "name_ar": "مشروبات",
+      "sort_order": 4,
+      "items": [
+        {
+          "sku": "mint_lemonade",
+          "name_en": "Fresh Mint Lemonade",
+          "name_ar": "ليمون بالنعناع فريش",
+          "aliases": ["lemonade", "mint lemonade", "ليمون نعناع", "ليمون بالنعناع", "عصير ليمون"],
+          "description_en": "Freshly squeezed lemon juice blended with mint.",
+          "description_ar": "عصير ليمون فريش بالنعناع.",
+          "base_price": 45.0,
+          "available": true,
+          "requires_size": false,
+          "sizes": [],
+          "options": [],
+          "allergens": []
+        },
+        {
+          "sku": "cola_can",
+          "name_en": "Cola Can",
+          "name_ar": "كانز كولا",
+          "aliases": ["cola", "soda", "pepsi", "كولا", "بيبسي", "كانز"],
+          "description_en": "Chilled 330ml soft drink can.",
+          "description_ar": "مشروب غازي ٣٣٠ مل بارد.",
+          "base_price": 25.0,
+          "available": true,
+          "requires_size": false,
+          "sizes": [],
+          "options": [],
+          "allergens": []
+        },
+        {
+          "sku": "mango_juice",
+          "name_en": "Fresh Mango Juice",
+          "name_ar": "عصير مانجو فريش",
+          "aliases": ["mango", "mango juice", "مانجو", "مانجا", "عصير مانجو"],
+          "description_en": "Seasonal fresh mango juice.",
+          "description_ar": "عصير مانجو طبيعي موسمي.",
+          "base_price": 55.0,
+          "available": false,
+          "alternative_sku": "mint_lemonade",
+          "requires_size": false,
+          "sizes": [],
+          "options": [],
+          "allergens": []
+        }
+      ]
+    }
+  ]
+}
