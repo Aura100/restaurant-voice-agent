@@ -6,7 +6,7 @@
     <title>El-Mahrusa Grill — WhatsApp Voice Agent Simulator</title>
     <meta
       name="description"
-      content="Interactive simulator for testing the bilingual Egyptian Arabic and English restaurant ordering agent, menu availability, and kitchen order output."
+      content="Interactive voice and text simulator for testing the bilingual Egyptian Arabic and English restaurant ordering agent with streaming STT, TTS, VAD barge-in, and latency telemetry."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -23,7 +23,9 @@
           <div class="brand-mark">M</div>
           <div>
             <h1>El-Mahrusa Grill · مشويات المحروسة</h1>
-            <p class="brand-sub">WhatsApp Voice Agent — Step 3 Text &amp; Tool-Calling Simulator</p>
+            <p class="brand-sub">
+              WhatsApp Voice Agent — Step 4 Streaming STT, TTS, Barge-In &amp; Latency Studio
+            </p>
           </div>
         </div>
         <div class="topbar-actions">
@@ -33,7 +35,12 @@
             <option value="en">English</option>
           </select>
           <button id="new-call-btn" class="btn" type="button">New Call</button>
-          <a class="btn btn-primary" href="/download/project.zip" download="restaurant-voice-agent.zip">
+          <a
+            id="download-zip-link"
+            class="btn btn-primary"
+            href="/download/project.zip"
+            download="restaurant-voice-agent.zip"
+          >
             Download Project (.zip)
           </a>
         </div>
@@ -42,14 +49,64 @@
       <main class="workspace">
         <section class="panel" aria-label="Conversation Simulator">
           <div class="panel-header">
-            <h2 class="panel-title">Simulated WhatsApp Call</h2>
+            <h2 class="panel-title">Simulated WhatsApp Voice Call</h2>
             <span id="session-meta" class="session-meta">Starting session...</span>
           </div>
 
+          <div class="voice-bar" aria-label="Streaming Voice Controls">
+            <div class="voice-controls-row">
+              <div class="voice-btn-group">
+                <button id="voice-call-btn" class="btn btn-primary" type="button">
+                  Start Voice Call (Mic)
+                </button>
+                <button
+                  id="sim-voice-btn"
+                  class="btn"
+                  type="button"
+                  title="Stream the typed or selected prompt as 16kHz PCM speech frames through VAD, STT, LLM, and TTS"
+                >
+                  Stream Spoken Turn
+                </button>
+                <button
+                  id="barge-in-btn"
+                  class="btn btn-warn"
+                  type="button"
+                  disabled
+                  title="Interrupt agent speech mid-sentence (Barge-In)"
+                >
+                  Interrupt (Barge-In)
+                </button>
+              </div>
+              <div class="voice-status-group">
+                <div class="mic-meter" aria-label="Microphone audio level">
+                  <div id="mic-meter-fill" class="mic-meter-fill"></div>
+                </div>
+                <span id="vad-badge" class="vad-badge">Text Mode</span>
+              </div>
+            </div>
+
+            <div class="voice-telemetry-row">
+              <div id="telemetry-strip" class="telemetry-metrics">
+                <span>STT: <strong>--</strong></span>
+                <span>LLM: <strong>--</strong></span>
+                <span>TTS TTFB: <strong>--</strong></span>
+                <span>E2E 1st Audio: <strong>--</strong></span>
+                <span>Barge-Ins: <strong>0</strong></span>
+              </div>
+              <label class="voice-check-label" for="browser-speech-toggle">
+                <input id="browser-speech-toggle" type="checkbox" checked />
+                Browser speech fallback (when mock STT/TTS)
+              </label>
+            </div>
+          </div>
+
+          <div id="live-partial" class="live-partial" hidden></div>
+
           <div id="chat-stream" class="chat-stream" role="log" aria-live="polite"></div>
 
-          <div class="quick-prompts" aria-label="Sample Egyptian Arabic test turns">
+          <div class="quick-prompts" aria-label="Sample Egyptian Arabic and English test turns">
             <button
+              id="chip-ar-1"
               class="chip-btn"
               type="button"
               data-prompt="عايز أطلب واحد ساندوتش شاورما فراخ كبير وواحد حواوشي"
@@ -57,6 +114,7 @@
               1. طلب شاورما وحواوشي
             </button>
             <button
+              id="chip-ar-2"
               class="chip-btn"
               type="button"
               data-prompt="شيل الحواوشي وخلي الشاورما اتنين كبير بالجبنة الموتزاريلا"
@@ -64,24 +122,36 @@
               2. تعديل الطلب
             </button>
             <button
+              id="chip-ar-3"
               class="chip-btn"
               type="button"
               data-prompt="توصيل، اسمي أحمد رقمي 01012345678 وعنواني 15 شارع عباس العقاد مدينة نصر"
             >
               3. عنوان مدينة نصر
             </button>
-            <button class="chip-btn" type="button" data-prompt="أيوه تمام أكد الطلب">
+            <button
+              id="chip-ar-4"
+              class="chip-btn"
+              type="button"
+              data-prompt="أيوه تمام أكد الطلب"
+            >
               4. تأكيد الطلب
             </button>
             <button
+              id="chip-en-1"
               class="chip-btn"
               type="button"
-              data-prompt="لأ معلش خلاص الغي الطلب ده"
+              data-prompt="Do you have lamb chops or chicken shawarma?"
             >
-              إلغاء الطلب
+              EN: Menu Check
             </button>
-            <button class="chip-btn" type="button" data-prompt="عندكم ريش ضاني؟">
-              صنف غير متاح
+            <button
+              id="chip-barge"
+              class="chip-btn"
+              type="button"
+              data-barge="ثانية واحدة! عندكم كفتة مشوية بدل الريش؟"
+            >
+              ⚡ Test Mid-Speech Barge-In
             </button>
           </div>
 
@@ -89,25 +159,31 @@
             <input
               id="chat-input"
               type="text"
-              placeholder="اكتب رسالتك بالعربي أو الإنجليزي... (Type in Arabic or English)"
+              placeholder="اكتب رسالتك أو اضغط Stream Spoken Turn... (Arabic or English)"
               autocomplete="off"
               required
             />
-            <button id="send-btn" class="btn btn-primary" type="submit">Send</button>
+            <button id="send-btn" class="btn btn-primary" type="submit">Send Text</button>
           </form>
         </section>
 
-        <section class="panel" aria-label="Order & Menu Inspector">
+        <section class="panel" aria-label="Order, Voice Latency & Menu Inspector">
           <div class="tabs" role="tablist">
-            <button class="tab-btn active" type="button" data-tab="order" role="tab">
+            <button id="tab-btn-order" class="tab-btn active" type="button" data-tab="order" role="tab">
               Live Order
             </button>
-            <button class="tab-btn" type="button" data-tab="menu" role="tab">Menu</button>
-            <button class="tab-btn" type="button" data-tab="kitchen" role="tab">
+            <button id="tab-btn-voice" class="tab-btn" type="button" data-tab="voice" role="tab">
+              Voice &amp; Latency
+            </button>
+            <button id="tab-btn-menu" class="tab-btn" type="button" data-tab="menu" role="tab">
+              Menu
+            </button>
+            <button id="tab-btn-kitchen" class="tab-btn" type="button" data-tab="kitchen" role="tab">
               Kitchen &amp; Logs
             </button>
           </div>
           <div id="tab-order" class="tab-body"></div>
+          <div id="tab-voice" class="tab-body" hidden></div>
           <div id="tab-menu" class="tab-body" hidden></div>
           <div id="tab-kitchen" class="tab-body" hidden></div>
         </section>

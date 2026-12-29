@@ -68,6 +68,7 @@ async def list_call_logs(session: AsyncSession = Depends(get_db_session)):
                 "caller_phone": c.caller_phone,
                 "started_at": c.started_at,
                 "turns": len(c.transcript_json or []),
+                "voice_metrics": (c.metadata_json or {}).get("voice_metrics"),
             }
             for c in logs
         ],

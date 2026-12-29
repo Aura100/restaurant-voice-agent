@@ -10,15 +10,19 @@ from fastapi.staticfiles import StaticFiles
 from app.api.chat import router as chat_router
 from app.api.menu import router as menu_router
 from app.api.orders import router as orders_router
+from app.api.voice import router as voice_router
 from app.core.config import get_settings
 from app.db.session import AsyncSessionLocal, init_db
 from app.menu.loader import load_menu_file, sync_menu_to_db
+from app.voice.stt import resolve_stt_provider_info
+from app.voice.tts import resolve_tts_provider_info
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 _ZIP_EXCLUDE_PARTS = {
     ".venv",
+    ".git",
     "__pycache__",
     ".pytest_cache",
     ".ruff_cache",
@@ -55,16 +59,16 @@ def _build_project_zip_bytes() -> bytes:
 
 
 def create_app() -> FastAPI:
-    settings = get_settings()
     application = FastAPI(
         title="Restaurant WhatsApp Voice Agent",
-        version="0.1.0",
-        description="Steps 1-3: Core backend, bilingual menu module, and text-only ordering agent.",
+        version="0.2.0",
+        description="Steps 1-4: Core backend, bilingual menu, tool-calling agent, and streaming voice pipeline.",
         lifespan=lifespan,
     )
     application.include_router(menu_router)
     application.include_router(chat_router)
     application.include_router(orders_router)
+    application.include_router(voice_router)
 
     if STATIC_DIR.exists():
         application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -84,10 +88,15 @@ def create_app() -> FastAPI:
 
     @application.get("/health")
     async def health():
+        cur_settings = get_settings()
+        stt_eff, _ = resolve_stt_provider_info(cur_settings)
+        tts_eff, _ = resolve_tts_provider_info(cur_settings)
         return {
             "status": "ok",
-            "env": settings.app_env,
-            "llm_provider": settings.llm_provider,
+            "env": cur_settings.app_env,
+            "llm_provider": cur_settings.llm_provider,
+            "stt_provider": stt_eff,
+            "tts_provider": tts_eff,
         }
 
     return application

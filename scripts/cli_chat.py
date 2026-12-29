@@ -60,4 +60,9 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    if "--voice" in sys.argv:
+        from scripts.cli_voice import run_interactive_or_live
+
+        asyncio.run(run_interactive_or_live(mode="interactive", lang="ar", enable_audio_out=True))
+    else:
+        asyncio.run(main())

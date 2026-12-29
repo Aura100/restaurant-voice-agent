@@ -1,1 +1,76 @@
-"""Step 4 placeholder: streaming STT, TTS, and VAD/barge-in voice pipeline."""
+"""Step 4: Streaming STT, TTS, VAD/barge-in, and end-to-end latency measurement."""
+
+from app.voice.audio import (
+    DEFAULT_SAMPLE_RATE,
+    chunk_pcm_frames,
+    generate_silence_pcm,
+    pcm16_dbfs,
+    pcm16_duration_ms,
+    pcm16_rms,
+    pcm16_to_wav,
+    resample_pcm16_mono,
+    synthesize_speech_like_pcm,
+    wav_to_pcm16,
+)
+from app.voice.latency import SessionLatencyTracker, TurnLatencyMetrics, TurnTimer
+from app.voice.pipeline import VoiceCallSession
+from app.voice.stt import (
+    HamsaStreamingSTT,
+    MockStreamingSTT,
+    OpenAIStreamingSTT,
+    SonioxStreamingSTT,
+    StreamingSTTProvider,
+    STTEvent,
+    build_stt_provider,
+    resolve_stt_provider_info,
+)
+from app.voice.tts import (
+    ElevenLabsStreamingTTS,
+    HamsaStreamingTTS,
+    MockStreamingTTS,
+    OpenAIStreamingTTS,
+    StreamingTTSProvider,
+    TTSChunk,
+    build_tts_provider,
+    resolve_tts_provider_info,
+    split_into_speakable_chunks,
+)
+from app.voice.vad import StreamingVAD, VADConfig, VADEvent, VADEventType
+
+__all__ = [
+    "DEFAULT_SAMPLE_RATE",
+    "ElevenLabsStreamingTTS",
+    "HamsaStreamingSTT",
+    "HamsaStreamingTTS",
+    "MockStreamingSTT",
+    "MockStreamingTTS",
+    "OpenAIStreamingSTT",
+    "OpenAIStreamingTTS",
+    "STTEvent",
+    "SessionLatencyTracker",
+    "SonioxStreamingSTT",
+    "StreamingSTTProvider",
+    "StreamingTTSProvider",
+    "StreamingVAD",
+    "TTSChunk",
+    "TurnLatencyMetrics",
+    "TurnTimer",
+    "VADConfig",
+    "VADEvent",
+    "VADEventType",
+    "VoiceCallSession",
+    "build_stt_provider",
+    "build_tts_provider",
+    "chunk_pcm_frames",
+    "generate_silence_pcm",
+    "pcm16_dbfs",
+    "pcm16_duration_ms",
+    "pcm16_rms",
+    "pcm16_to_wav",
+    "resample_pcm16_mono",
+    "resolve_stt_provider_info",
+    "resolve_tts_provider_info",
+    "split_into_speakable_chunks",
+    "synthesize_speech_like_pcm",
+    "wav_to_pcm16",
+]

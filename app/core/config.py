@@ -26,11 +26,30 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
 
-    # Voice Pipeline (Step 4 placeholders)
-    stt_provider: str = "soniox"
+    # Voice Pipeline (Step 4: Streaming STT, TTS & VAD/Barge-In)
+    stt_provider: Literal["soniox", "hamsa", "openai", "mock"] = "mock"
     stt_api_key: str = ""
-    tts_provider: str = "hamsa"
+    stt_model: str = ""
+    soniox_ws_url: str = "wss://stt-rt.soniox.com/transcribe-websocket"
+
+    tts_provider: Literal["hamsa", "elevenlabs", "openai", "mock"] = "mock"
     tts_api_key: str = ""
+    tts_model: str = ""
+    tts_voice_ar: str = "Mariam"
+    tts_voice_en: str = "Emma"
+    elevenlabs_voice_id_ar: str = "JBFqnCBsd6RMkjVDRZzb"
+    elevenlabs_voice_id_en: str = "JBFqnCBsd6RMkjVDRZzb"
+    openai_tts_voice: str = "alloy"
+
+    voice_sample_rate: int = 16000
+    voice_frame_ms: int = 20
+    vad_speech_rms_threshold: float = 450.0
+    vad_barge_in_rms_threshold: float = 650.0
+    vad_min_speech_ms: int = 120
+    vad_barge_in_min_speech_ms: int = 120
+    vad_max_silence_ms: int = 560
+    vad_pre_roll_ms: int = 200
+    voice_auto_mock_fallback: bool = True
 
     # WhatsApp Business Calling API (Steps 5-6 placeholders)
     whatsapp_phone_number_id: str = ""
