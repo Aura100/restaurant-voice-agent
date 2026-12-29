@@ -22,13 +22,13 @@ Python (FastAPI + SQLAlchemy + OpenAI/Gemini tool calling + Streaming Voice Pipe
 - `scripts/kali_sync.sh`: Continuous Git auto-sync watcher for Kali Linux
 - `tests/`: Automated unit, guardrail, dialogue, API, and streaming voice/barge-in/latency tests
 
-## Quick Start
+## Quick Start (Kali Linux / Ubuntu)
 
 ```bash
-uv venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-uv pip install -e ".[dev]"
-cp .env.example .env
+pip install -e ".[dev]"
+cp -n .env.example .env
 ```
 
 ### Run Automated Tests
