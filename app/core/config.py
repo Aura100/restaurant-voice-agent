@@ -51,11 +51,26 @@ class Settings(BaseSettings):
     vad_pre_roll_ms: int = 200
     voice_auto_mock_fallback: bool = True
 
-    # WhatsApp Business Calling API (Steps 5-6 placeholders)
+    # WhatsApp Business Calling API & WebRTC Bridge (Steps 5-6)
     whatsapp_phone_number_id: str = ""
     whatsapp_access_token: str = ""
-    whatsapp_verify_token: str = ""
+    whatsapp_verify_token: str = "el-mahrusa-verify-token"
     whatsapp_app_secret: str = ""
+    whatsapp_graph_api_version: str = "v23.0"
+    whatsapp_graph_base_url: str = "https://graph.facebook.com"
+    whatsapp_messaging_account_id: str = ""
+    whatsapp_default_language: Literal["ar", "en"] = "ar"
+    whatsapp_stun_urls: str = "stun:stun.l.google.com:19302"
+    whatsapp_ice_gather_timeout_s: float = 1.5
+    whatsapp_send_order_receipt: bool = True
+
+    @property
+    def parsed_stun_urls(self) -> list[str]:
+        return [u.strip() for u in self.whatsapp_stun_urls.split(",") if u.strip()]
+
+    @property
+    def whatsapp_live_configured(self) -> bool:
+        return bool(self.whatsapp_phone_number_id and self.whatsapp_access_token)
 
     # Kitchen Output (Step 7 placeholders)
     kitchen_mode: Literal["dashboard", "whatsapp", "both"] = "dashboard"

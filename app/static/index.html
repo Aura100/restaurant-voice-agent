@@ -24,7 +24,7 @@
           <div>
             <h1>El-Mahrusa Grill · مشويات المحروسة</h1>
             <p class="brand-sub">
-              WhatsApp Voice Agent — Step 4 Streaming STT, TTS, Barge-In &amp; Latency Studio
+              WhatsApp Voice Agent — Steps 1–6 Meta Calling API, WebRTC Bridge &amp; Voice Studio
             </p>
           </div>
         </div>
@@ -56,8 +56,16 @@
           <div class="voice-bar" aria-label="Streaming Voice Controls">
             <div class="voice-controls-row">
               <div class="voice-btn-group">
-                <button id="voice-call-btn" class="btn btn-primary" type="button">
-                  Start Voice Call (Mic)
+                <button
+                  id="wa-webrtc-btn"
+                  class="btn btn-primary"
+                  type="button"
+                  title="Simulate an incoming Meta WhatsApp Calling API call using real WebRTC Opus SRTP media"
+                >
+                  WhatsApp WebRTC Call
+                </button>
+                <button id="voice-call-btn" class="btn" type="button">
+                  WS Mic Call
                 </button>
                 <button
                   id="sim-voice-btn"
@@ -99,6 +107,7 @@
               </label>
             </div>
           </div>
+          <audio id="wa-remote-audio" autoplay playsinline hidden></audio>
 
           <div id="live-partial" class="live-partial" hidden></div>
 
@@ -167,10 +176,13 @@
           </form>
         </section>
 
-        <section class="panel" aria-label="Order, Voice Latency & Menu Inspector">
+        <section class="panel" aria-label="Order, WhatsApp Calls, Voice Latency & Menu Inspector">
           <div class="tabs" role="tablist">
             <button id="tab-btn-order" class="tab-btn active" type="button" data-tab="order" role="tab">
               Live Order
+            </button>
+            <button id="tab-btn-whatsapp" class="tab-btn" type="button" data-tab="whatsapp" role="tab">
+              WhatsApp Calls
             </button>
             <button id="tab-btn-voice" class="tab-btn" type="button" data-tab="voice" role="tab">
               Voice &amp; Latency
@@ -183,6 +195,7 @@
             </button>
           </div>
           <div id="tab-order" class="tab-body"></div>
+          <div id="tab-whatsapp" class="tab-body" hidden></div>
           <div id="tab-voice" class="tab-body" hidden></div>
           <div id="tab-menu" class="tab-body" hidden></div>
           <div id="tab-kitchen" class="tab-body" hidden></div>

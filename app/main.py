@@ -11,6 +11,7 @@ from app.api.chat import router as chat_router
 from app.api.menu import router as menu_router
 from app.api.orders import router as orders_router
 from app.api.voice import router as voice_router
+from app.api.whatsapp import router as whatsapp_router
 from app.core.config import get_settings
 from app.db.session import AsyncSessionLocal, init_db
 from app.menu.loader import load_menu_file, sync_menu_to_db
@@ -39,7 +40,12 @@ async def lifespan(app: FastAPI):
         menu_cfg = load_menu_file(settings.resolved_menu_path)
         async with AsyncSessionLocal() as session:
             await sync_menu_to_db(session, menu_cfg)
-    yield
+    try:
+        yield
+    finally:
+        mgr = getattr(app.state, "whatsapp_call_manager", None)
+        if mgr is not None:
+            await mgr.close_all()
 
 
 def _build_project_zip_bytes() -> bytes:
@@ -61,14 +67,18 @@ def _build_project_zip_bytes() -> bytes:
 def create_app() -> FastAPI:
     application = FastAPI(
         title="Restaurant WhatsApp Voice Agent",
-        version="0.2.0",
-        description="Steps 1-4: Core backend, bilingual menu, tool-calling agent, and streaming voice pipeline.",
+        version="0.3.0",
+        description=(
+            "Steps 1-6: Core backend, bilingual menu, tool-calling agent, "
+            "streaming STT/TTS/VAD pipeline, and Meta WhatsApp Calling API + aiortc WebRTC bridge."
+        ),
         lifespan=lifespan,
     )
     application.include_router(menu_router)
     application.include_router(chat_router)
     application.include_router(orders_router)
     application.include_router(voice_router)
+    application.include_router(whatsapp_router)
 
     if STATIC_DIR.exists():
         application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -97,6 +107,7 @@ def create_app() -> FastAPI:
             "llm_provider": cur_settings.llm_provider,
             "stt_provider": stt_eff,
             "tts_provider": tts_eff,
+            "whatsapp_signaling": "live" if cur_settings.whatsapp_live_configured else "dry_run",
         }
 
     return application

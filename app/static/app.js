@@ -7,6 +7,8 @@ const langSelect = document.getElementById("lang-select");
 const providerPill = document.getElementById("provider-pill");
 const sessionMeta = document.getElementById("session-meta");
 
+const waWebrtcBtn = document.getElementById("wa-webrtc-btn");
+const waRemoteAudio = document.getElementById("wa-remote-audio");
 const voiceCallBtn = document.getElementById("voice-call-btn");
 const simVoiceBtn = document.getElementById("sim-voice-btn");
 const bargeInBtn = document.getElementById("barge-in-btn");
@@ -17,6 +19,7 @@ const livePartial = document.getElementById("live-partial");
 const browserSpeechToggle = document.getElementById("browser-speech-toggle");
 
 const tabOrder = document.getElementById("tab-order");
+const tabWhatsapp = document.getElementById("tab-whatsapp");
 const tabVoice = document.getElementById("tab-voice");
 const tabMenu = document.getElementById("tab-menu");
 const tabKitchen = document.getElementById("tab-kitchen");
@@ -24,6 +27,7 @@ const tabKitchen = document.getElementById("tab-kitchen");
 let currentSessionId = null;
 let isSending = false;
 let voiceConfig = null;
+let whatsappConfig = null;
 let latestLatencySummary = {
   turn_count: 0,
   barge_in_count: 0,
@@ -38,7 +42,7 @@ let latestLatencySummary = {
   turns: [],
 };
 
-// WebSocket & Web Audio state
+// WebSocket & Web Audio state (Step 4)
 let voiceWs = null;
 let micActive = false;
 let micStream = null;
@@ -49,6 +53,13 @@ let scheduledSources = [];
 let nextPlaybackTime = 0;
 let agentPlaybackActive = false;
 let browserRecognition = null;
+
+// WhatsApp WebRTC Softphone state (Steps 5-6)
+let waPeerConnection = null;
+let waMicStream = null;
+let activeWaCallId = null;
+let waPollTimer = null;
+let waRenderedTranscriptLen = 0;
 
 function isArabic(text) {
   return /[\u0600-\u06FF]/.test(text || "");
@@ -75,7 +86,7 @@ function appendMessage(role, text, toolCalls = [], latencyText = "") {
     for (const tc of toolCalls) {
       const chip = document.createElement("span");
       chip.className = "tool-chip";
-      chip.textContent = tc.name;
+      chip.textContent = typeof tc === "string" ? tc : tc.name;
       chips.appendChild(chip);
     }
     if (latencyText) {
@@ -108,7 +119,219 @@ function appendSystemEvent(label) {
   chatStream.scrollTop = chatStream.scrollHeight;
 }
 
-// === Web Audio Playback & Instant Barge-In Flush ===
+// === Steps 5-6: Real Browser <-> aiortc WhatsApp WebRTC Softphone ===
+function waitForIceGatheringComplete(pc, timeoutMs = 1200) {
+  if (pc.iceGatheringState === "complete") {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pc.removeEventListener("icegatheringstatechange", check);
+      resolve();
+    }, timeoutMs);
+    function check() {
+      if (pc.iceGatheringState === "complete") {
+        clearTimeout(timer);
+        pc.removeEventListener("icegatheringstatechange", check);
+        resolve();
+      }
+    }
+    pc.addEventListener("icegatheringstatechange", check);
+  });
+}
+
+async function startWhatsAppWebRTCCall() {
+  stopLiveMicrophoneCall();
+  await stopWhatsAppWebRTCCall(false);
+  chatStream.innerHTML = "";
+  waRenderedTranscriptLen = 0;
+
+  setVadBadge("Dialing WhatsApp WebRTC...", "agent-speaking");
+  const pc = new RTCPeerConnection();
+  waPeerConnection = pc;
+
+  pc.ontrack = (event) => {
+    if (event.streams && event.streams[0]) {
+      waRemoteAudio.srcObject = event.streams[0];
+    } else {
+      const inboundStream = new MediaStream([event.track]);
+      waRemoteAudio.srcObject = inboundStream;
+    }
+    waRemoteAudio.play().catch(() => {});
+  };
+
+  pc.onconnectionstatechange = () => {
+    if (!activeWaCallId) return;
+    if (pc.connectionState === "connected") {
+      setVadBadge("WhatsApp WebRTC Live (Opus)", "listening");
+    } else if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+      setVadBadge("Text Mode");
+    }
+  };
+
+  // Attach microphone if available; otherwise add sendrecv audio transceiver so SDP offer is valid
+  let attachedMic = false;
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    try {
+      waMicStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      for (const track of waMicStream.getAudioTracks()) {
+        pc.addTrack(track, waMicStream);
+      }
+      attachedMic = true;
+    } catch (_) {
+      attachedMic = false;
+    }
+  }
+  if (!attachedMic) {
+    pc.addTransceiver("audio", { direction: "sendrecv" });
+  }
+
+  try {
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await waitForIceGatheringComplete(pc, 1200);
+
+    const res = await fetch("/api/whatsapp/simulate/connect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sdp_offer: pc.localDescription.sdp,
+        caller_phone: "201012345678",
+        caller_name: "Kali Browser WhatsApp Caller",
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Connect failed" }));
+      appendSystemEvent(`WhatsApp WebRTC connect error: ${err.detail || res.statusText}`);
+      await stopWhatsAppWebRTCCall(false);
+      return;
+    }
+
+    const data = await res.json();
+    activeWaCallId = data.call_id;
+    currentSessionId = data.session_id;
+    sessionMeta.textContent = `WA ${data.call_id.slice(0, 14)} · ${data.order_number}`;
+
+    await pc.setRemoteDescription({ type: "answer", sdp: data.sdp_answer });
+
+    waWebrtcBtn.textContent = "End WhatsApp Call";
+    waWebrtcBtn.classList.remove("btn-primary");
+    waWebrtcBtn.classList.add("btn-live-active");
+    setVadBadge("WhatsApp WebRTC Live (Opus)", "listening");
+
+    appendSystemEvent(
+      `WhatsApp Call Connected (${data.call_id}) · pre_accept + accept OK · ${attachedMic ? "Live Mic + Opus SRTP" : "Opus SRTP (No mic — use Stream Spoken Turn)"}`,
+    );
+
+    await syncActiveWhatsAppCallState();
+    await loadWhatsAppTab();
+    waPollTimer = setInterval(syncActiveWhatsAppCallState, 1000);
+  } catch (err) {
+    appendSystemEvent(`WebRTC error: ${err.message}`);
+    await stopWhatsAppWebRTCCall(false);
+  }
+}
+
+async function syncActiveWhatsAppCallState() {
+  if (!activeWaCallId) return;
+  try {
+    const [callRes, sessRes] = await Promise.all([
+      fetch(`/api/whatsapp/calls/${encodeURIComponent(activeWaCallId)}`),
+      currentSessionId
+        ? fetch(`/api/chat/sessions/${encodeURIComponent(currentSessionId)}`)
+        : Promise.resolve(null),
+    ]);
+
+    if (sessRes && sessRes.ok) {
+      const sessData = await sessRes.json();
+      renderTranscriptDelta(sessData.transcript || []);
+      renderOrder(sessData.order);
+    }
+
+    if (callRes.ok) {
+      const callData = await callRes.json();
+      if (callData.latency_summary && callData.latency_summary.turn_count > 0) {
+        latestLatencySummary = callData.latency_summary;
+        const lastTurn =
+          latestLatencySummary.turns[latestLatencySummary.turns.length - 1];
+        updateTelemetryBar(lastTurn, latestLatencySummary);
+        renderVoiceLatencyTab();
+      }
+      if (!tabWhatsapp.hidden) {
+        await loadWhatsAppTab();
+      }
+      if (callData.status === "terminated") {
+        await stopWhatsAppWebRTCCall(false);
+      }
+    }
+  } catch (_) {}
+}
+
+function renderTranscriptDelta(transcript) {
+  const visible = transcript.filter(
+    (m) => (m.role === "user" || m.role === "assistant") && (m.content || "").trim(),
+  );
+  while (waRenderedTranscriptLen < visible.length) {
+    const msg = visible[waRenderedTranscriptLen];
+    appendMessage(msg.role === "user" ? "user" : "assistant", msg.content);
+    if (
+      msg.role === "assistant" &&
+      shouldUseBrowserTtsFallback()
+    ) {
+      speakWithBrowserSynthesis(msg.content, isArabic(msg.content) ? "ar" : "en");
+    }
+    waRenderedTranscriptLen++;
+  }
+}
+
+async function stopWhatsAppWebRTCCall(notifyBackend = true) {
+  if (waPollTimer) {
+    clearInterval(waPollTimer);
+    waPollTimer = null;
+  }
+  const callIdToClose = activeWaCallId;
+  activeWaCallId = null;
+
+  if (waPeerConnection) {
+    try {
+      waPeerConnection.close();
+    } catch (_) {}
+    waPeerConnection = null;
+  }
+  if (waMicStream) {
+    for (const t of waMicStream.getTracks()) {
+      t.stop();
+    }
+    waMicStream = null;
+  }
+  waRemoteAudio.srcObject = null;
+
+  waWebrtcBtn.textContent = "WhatsApp WebRTC Call";
+  waWebrtcBtn.classList.add("btn-primary");
+  waWebrtcBtn.classList.remove("btn-live-active");
+  if (!micActive && !voiceWs) {
+    setVadBadge("Text Mode");
+  }
+
+  if (notifyBackend && callIdToClose) {
+    await fetch("/api/whatsapp/simulate/terminate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ call_id: callIdToClose, duration_seconds: 25 }),
+    }).catch(() => {});
+    appendSystemEvent(`WhatsApp Call Terminated (${callIdToClose})`);
+    await loadWhatsAppTab();
+    await loadKitchen();
+  }
+}
+
+// === Web Audio Playback & Instant Barge-In Flush (Step 4 WS) ===
 function ensurePlaybackContext(sampleRate = 16000) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx) return null;
@@ -137,9 +360,7 @@ function stopAllAgentAudio() {
       src.onended = null;
       src.stop(0);
       src.disconnect();
-    } catch (_) {
-      // Ignore already-stopped nodes
-    }
+    } catch (_) {}
   }
   scheduledSources = [];
   nextPlaybackTime = 0;
@@ -166,12 +387,14 @@ function speakWithBrowserSynthesis(text, language) {
   utter.lang = language && language.startsWith("en") ? "en-US" : "ar-EG";
   utter.rate = 1.03;
   utter.onstart = () => {
-    setVadBadge("Agent Speaking", "agent-speaking");
+    if (!activeWaCallId) setVadBadge("Agent Speaking", "agent-speaking");
     notifyPlaybackState(true);
   };
   utter.onend = () => {
     notifyPlaybackState(false);
-    setVadBadge(micActive ? "Listening (16kHz)" : "Voice Stream Ready", "listening");
+    if (!activeWaCallId) {
+      setVadBadge(micActive ? "Listening (16kHz)" : "Voice Stream Ready", "listening");
+    }
   };
   utter.onerror = () => {
     notifyPlaybackState(false);
@@ -180,7 +403,6 @@ function speakWithBrowserSynthesis(text, language) {
 }
 
 function enqueuePcm16AudioChunk(arrayBuffer, sampleRate = 16000) {
-  // Mute synthetic mock tone if browser speechSynthesis is speaking the actual words
   if (shouldUseBrowserTtsFallback()) {
     return;
   }
@@ -221,7 +443,6 @@ function enqueuePcm16AudioChunk(arrayBuffer, sampleRate = 16000) {
   };
 }
 
-// === Downsampling Microphone Capture -> 16kHz pcm_s16le ===
 function downsampleFloat32ToInt16(float32Buf, inputRate, targetRate = 16000) {
   if (inputRate === targetRate) {
     const out = new Int16Array(float32Buf.length);
@@ -328,7 +549,6 @@ function stopBrowserSpeechRecognition() {
   }
 }
 
-// === Voice WebSocket Connection ===
 function ensureVoiceWebSocket({ greetingTts = true } = {}) {
   if (voiceWs && voiceWs.readyState === WebSocket.OPEN) {
     return Promise.resolve(voiceWs);
@@ -363,7 +583,7 @@ function ensureVoiceWebSocket({ greetingTts = true } = {}) {
       if (voiceWs === ws) {
         voiceWs = null;
       }
-      if (!micActive) {
+      if (!micActive && !activeWaCallId) {
         setVadBadge("Text Mode");
       }
     };
@@ -444,12 +664,13 @@ function triggerClientBargeIn() {
 }
 
 async function startLiveMicrophoneCall() {
+  await stopWhatsAppWebRTCCall(true);
   ensurePlaybackContext(voiceConfig?.sample_rate || 16000);
   await ensureVoiceWebSocket({ greetingTts: true });
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     appendSystemEvent(
-      "Browser microphone unavailable in this context — use 'Stream Spoken Turn' to test the 16kHz voice pipeline.",
+      "Browser microphone unavailable — use 'Stream Spoken Turn' to test the 16kHz voice pipeline.",
     );
     return;
   }
@@ -471,8 +692,7 @@ async function startLiveMicrophoneCall() {
   }
 
   micActive = true;
-  voiceCallBtn.textContent = "End Voice Call";
-  voiceCallBtn.classList.remove("btn-primary");
+  voiceCallBtn.textContent = "End WS Call";
   voiceCallBtn.classList.add("btn-live-active");
   setVadBadge("Listening (16kHz)", "listening");
 
@@ -488,7 +708,6 @@ async function startLiveMicrophoneCall() {
     if (!micActive) return;
     const input = e.inputBuffer.getChannelData(0);
 
-    // Update visual audio level meter
     let sumSq = 0;
     for (let i = 0; i < input.length; i++) {
       sumSq += input[i] * input[i];
@@ -497,12 +716,10 @@ async function startLiveMicrophoneCall() {
     const pct = Math.min(100, Math.round(rmsFloat * 420));
     micMeterFill.style.width = `${pct}%`;
 
-    // Local barge-in assist when browser SpeechRecognition is handling mock STT
     if (browserSttActive && agentPlaybackActive && rmsFloat > 0.045) {
       triggerClientBargeIn();
     }
 
-    // Stream raw 16kHz PCM to server whenever real backend STT is active (or browser SpeechRecognition isn't active)
     if (!browserSttActive && voiceWs && voiceWs.readyState === WebSocket.OPEN) {
       const pcm16 = downsampleFloat32ToInt16(
         input,
@@ -547,10 +764,11 @@ function stopLiveMicrophoneCall() {
 
   micMeterFill.style.width = "0%";
   livePartial.hidden = true;
-  voiceCallBtn.textContent = "Start Voice Call (Mic)";
-  voiceCallBtn.classList.add("btn-primary");
+  voiceCallBtn.textContent = "WS Mic Call";
   voiceCallBtn.classList.remove("btn-live-active");
-  setVadBadge("Text Mode");
+  if (!activeWaCallId) {
+    setVadBadge("Text Mode");
+  }
 }
 
 async function streamSimulatedSpokenTurn(text) {
@@ -560,10 +778,31 @@ async function streamSimulatedSpokenTurn(text) {
     "عندكم شاورما فراخ أو ريش ضاني؟"
   ).trim();
   chatInput.value = "";
+
+  // If a WhatsApp WebRTC call is active, inject into the active WebRTC call!
+  if (activeWaCallId) {
+    micMeterFill.style.width = "72%";
+    setTimeout(() => {
+      micMeterFill.style.width = "0%";
+    }, 500);
+    const res = await fetch(
+      `/api/whatsapp/simulate/utterance/${encodeURIComponent(activeWaCallId)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: phrase }),
+      },
+    );
+    if (res.ok) {
+      await syncActiveWhatsAppCallState();
+      await loadKitchen();
+    }
+    return;
+  }
+
   ensurePlaybackContext(voiceConfig?.sample_rate || 16000);
   const ws = await ensureVoiceWebSocket({ greetingTts: false });
 
-  // Animate mic meter briefly while streaming simulated frames
   micMeterFill.style.width = "68%";
   setTimeout(() => {
     if (!micActive) micMeterFill.style.width = "0%";
@@ -579,10 +818,10 @@ async function streamSimulatedSpokenTurn(text) {
 }
 
 async function runMidSpeechBargeInDemo(interruptPhrase) {
+  await stopWhatsAppWebRTCCall(true);
   ensurePlaybackContext(voiceConfig?.sample_rate || 16000);
   const ws = await ensureVoiceWebSocket({ greetingTts: false });
 
-  // 1. Trigger an initial spoken question so the agent starts streaming a multi-clause TTS answer
   ws.send(
     JSON.stringify({
       type: "simulate_utterance",
@@ -591,7 +830,6 @@ async function runMidSpeechBargeInDemo(interruptPhrase) {
     }),
   );
 
-  // 2. Interrupt mid-TTS response with caller speech frames
   setTimeout(() => {
     micMeterFill.style.width = "85%";
     ws.send(
@@ -616,6 +854,105 @@ function updateTelemetryBar(turn, summary) {
     <span>E2E 1st Audio: <strong>${Math.round(turn.response_first_audio_ms)}ms</strong></span>
     <span>Barge-Ins: <strong>${summary.barge_in_count || 0}</strong></span>
   `;
+}
+
+async function loadWhatsAppTab() {
+  const [cfgRes, callsRes] = await Promise.all([
+    fetch("/api/whatsapp/config"),
+    fetch("/api/whatsapp/calls"),
+  ]);
+  whatsappConfig = await cfgRes.json();
+  const snap = await callsRes.json();
+
+  const webhookUrl = `${window.location.origin}/api/whatsapp/webhook`;
+
+  const activeHtml =
+    snap.active_calls.length > 0
+      ? snap.active_calls
+          .map(
+            (c) => `
+            <div class="receipt-block">
+              <div class="receipt-row">
+                <strong>${escapeHtml(c.call_id)}</strong>
+                <span class="badge badge-confirmed">${escapeHtml(c.webrtc.connection_state)}</span>
+              </div>
+              <div class="muted">Caller: ${escapeHtml(c.caller_name || "WhatsApp User")} (${escapeHtml(c.caller_id)}) · ${escapeHtml(c.order_number)}</div>
+              <div class="receipt-row">
+                <span class="muted">Opus RTP Frames (In / Out)</span>
+                <span>${c.webrtc.inbound_frames} / ${c.webrtc.outbound_frames}</span>
+              </div>
+              <div class="receipt-row">
+                <span class="muted">Duration</span>
+                <span>${c.duration_seconds}s</span>
+              </div>
+              <button class="btn btn-warn wa-hangup-btn" type="button" data-call-id="${escapeHtml(c.call_id)}">
+                Terminate Call
+              </button>
+            </div>
+          `,
+          )
+          .join("")
+      : '<p class="muted">No active WhatsApp WebRTC calls. Click "WhatsApp WebRTC Call" above to test!</p>';
+
+  const actionsHtml =
+    snap.recent_signaling_actions.length > 0
+      ? snap.recent_signaling_actions
+          .slice(0, 12)
+          .map(
+            (a) => `
+            <div class="receipt-row">
+              <span><strong>${escapeHtml(a.action)}</strong> · <span class="muted">${escapeHtml(a.target_id.slice(0, 22))}</span></span>
+              <span class="badge ${a.ok ? "badge-confirmed" : "badge-cancelled"}">${escapeHtml(a.mode)} ${a.status_code}</span>
+            </div>
+          `,
+          )
+          .join("")
+      : '<p class="muted">No Graph API signaling events yet.</p>';
+
+  tabWhatsapp.innerHTML = `
+    <div class="receipt-block">
+      <div class="receipt-row">
+        <span class="muted">Signaling Mode</span>
+        <span class="badge ${whatsappConfig.live_configured ? "badge-confirmed" : "badge-draft"}">
+          ${whatsappConfig.live_configured ? "LIVE META GRAPH API" : "DRY-RUN SIMULATOR"}
+        </span>
+      </div>
+      <div class="receipt-row">
+        <span class="muted">WebRTC Media Engine</span>
+        <span>${escapeHtml(whatsappConfig.webrtc_engine)} (Opus 48kHz ↔ PCM 16kHz)</span>
+      </div>
+      <div class="receipt-row">
+        <span class="muted">Graph API Version</span>
+        <span>${escapeHtml(whatsappConfig.graph_api_version)}</span>
+      </div>
+      <div class="receipt-row">
+        <span class="muted">Webhook Callback URL</span>
+        <span style="font-size:0.76rem;font-family:monospace;">${escapeHtml(webhookUrl)}</span>
+      </div>
+    </div>
+
+    <h3>Active WhatsApp Calls (${snap.active_count})</h3>
+    ${activeHtml}
+
+    <h3>Meta Graph API Signaling Log</h3>
+    <div class="receipt-block">
+      ${actionsHtml}
+    </div>
+  `;
+
+  for (const btn of tabWhatsapp.querySelectorAll(".wa-hangup-btn")) {
+    btn.addEventListener("click", async () => {
+      const cid = btn.dataset.callId;
+      if (cid === activeWaCallId) {
+        await stopWhatsAppWebRTCCall(true);
+      } else {
+        await fetch(`/api/whatsapp/calls/${encodeURIComponent(cid)}/terminate`, {
+          method: "POST",
+        });
+        await loadWhatsAppTab();
+      }
+    });
+  }
 }
 
 function renderVoiceLatencyTab() {
@@ -654,7 +991,7 @@ function renderVoiceLatencyTab() {
           `,
           )
           .join("")
-      : '<p class="muted">No voice turns measured yet. Click "Start Voice Call (Mic)" or "Stream Spoken Turn".</p>';
+      : '<p class="muted">No voice turns measured yet. Click "WhatsApp WebRTC Call", "WS Mic Call", or "Stream Spoken Turn".</p>';
 
   tabVoice.innerHTML = `
     <div class="stat-grid">
@@ -872,6 +1209,7 @@ async function loadKitchen() {
 
 async function startNewSession() {
   stopLiveMicrophoneCall();
+  await stopWhatsAppWebRTCCall(true);
   chatStream.innerHTML = "";
   latestLatencySummary = {
     turn_count: 0,
@@ -900,8 +1238,7 @@ async function startNewSession() {
 async function sendMessage(text) {
   if (!text.trim() || isSending) return;
 
-  // If currently in an active Voice WebSocket session, stream it as a voice utterance!
-  if (voiceWs && voiceWs.readyState === WebSocket.OPEN) {
+  if (activeWaCallId || (voiceWs && voiceWs.readyState === WebSocket.OPEN)) {
     await streamSimulatedSpokenTurn(text);
     return;
   }
@@ -951,6 +1288,14 @@ chatForm.addEventListener("submit", async (e) => {
   await sendMessage(text);
 });
 
+waWebrtcBtn.addEventListener("click", async () => {
+  if (activeWaCallId) {
+    await stopWhatsAppWebRTCCall(true);
+  } else {
+    await startWhatsAppWebRTCCall();
+  }
+});
+
 voiceCallBtn.addEventListener("click", async () => {
   if (micActive || (voiceWs && voiceWs.readyState === WebSocket.OPEN)) {
     stopLiveMicrophoneCall();
@@ -988,9 +1333,11 @@ for (const tabBtn of document.querySelectorAll(".tab-btn")) {
     tabBtn.classList.add("active");
     const target = tabBtn.dataset.tab;
     tabOrder.hidden = target !== "order";
+    tabWhatsapp.hidden = target !== "whatsapp";
     tabVoice.hidden = target !== "voice";
     tabMenu.hidden = target !== "menu";
     tabKitchen.hidden = target !== "kitchen";
+    if (target === "whatsapp") await loadWhatsAppTab();
     if (target === "voice") renderVoiceLatencyTab();
     if (target === "menu") await loadMenu();
     if (target === "kitchen") await loadKitchen();
@@ -1004,9 +1351,9 @@ async function init() {
   ]);
   const health = await healthRes.json();
   voiceConfig = await voiceCfgRes.json();
-  providerPill.textContent = `LLM: ${health.llm_provider} · STT: ${voiceConfig.stt_provider} · TTS: ${voiceConfig.tts_provider}`;
+  providerPill.textContent = `LLM: ${health.llm_provider} · STT: ${voiceConfig.stt_provider} · TTS: ${voiceConfig.tts_provider} · WA: ${health.whatsapp_signaling}`;
   renderVoiceLatencyTab();
-  await Promise.all([startNewSession(), loadMenu()]);
+  await Promise.all([startNewSession(), loadMenu(), loadWhatsAppTab()]);
 }
 
 init();
